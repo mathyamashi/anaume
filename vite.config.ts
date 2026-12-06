@@ -5,9 +5,10 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-const basePath = process.env.VITE_BASE_PATH || './';
+export default defineConfig(({command}) => {
+  const basePath =
+    command === 'serve' ? '/' : process.env.VITE_BASE_PATH || './';
 
-export default defineConfig(() => {
   return {
     base: basePath,
     plugins: [
@@ -23,7 +24,7 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: './',
+          id: basePath,
           name: 'あなうめ算数ドリル',
           short_name: 'あなうめ算数',
           description:
@@ -31,8 +32,8 @@ export default defineConfig(() => {
           theme_color: '#FFF5F8',
           background_color: '#FFF5F8',
           display: 'standalone',
-          start_url: './',
-          scope: './',
+          start_url: basePath,
+          scope: basePath,
           icons: [
             {
               src: 'pwa-192x192.png',
@@ -107,12 +108,6 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
-          }
-          if (fs.existsSync(distDir) && !process.env.GITHUB_ACTIONS && !process.env.VITE_BASE_PATH) {
-            const docsDir = path.resolve(__dirname, 'docs');
-            fs.rmSync(docsDir, {recursive: true, force: true});
-            fs.cpSync(distDir, docsDir, {recursive: true, force: true});
-            fs.writeFileSync(path.join(docsDir, '.nojekyll'), '');
           }
         },
       },
