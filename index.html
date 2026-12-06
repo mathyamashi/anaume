@@ -36,5 +36,28 @@
   <body class="bg-[#FFF5F8] text-[#4A2535] antialiased selection:bg-pink-200 selection:text-pink-950">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      (function () {
+        var isUnbuiltRoot = !!document.querySelector('script[src="/src/main.tsx"]');
+        if (
+          isUnbuiltRoot &&
+          window.location.hostname.endsWith('.github.io') &&
+          window.location.pathname.indexOf('/docs') === -1
+        ) {
+          fetch('./docs/index.html', { method: 'HEAD' })
+            .then(function (res) {
+              if (res.ok) {
+                var base = window.location.pathname.endsWith('/')
+                  ? window.location.pathname
+                  : window.location.pathname + '/';
+                window.location.replace(
+                  base + 'docs/' + window.location.search + window.location.hash
+                );
+              }
+            })
+            .catch(function () {});
+        }
+      })();
+    </script>
   </body>
 </html>
