@@ -62,7 +62,7 @@ export function PWAInstallButton() {
 
               <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[#FFF5F8] p-3 border border-pink-100">
                 <img
-                  src="/apple-touch-icon.png"
+                  src="./apple-touch-icon.png"
                   alt="あなうめ算数アプリのアイコン"
                   className="w-14 h-14 rounded-2xl border border-pink-200 shrink-0"
                 />
