@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>あなうめ算数ドリル</title>
+    <meta
+      name="description"
+      content="たし算・ひき算・たし引き混合・かけ算（九九）のあなうめ問題を楽しく練習できる算数ドリル。"
+    />
+    <meta property="og:title" content="あなうめ算数ドリル" />
+    <meta
+      property="og:description"
+      content="たし算・ひき算・たし引き混合・かけ算のあなうめ問題を楽しく練習できる算数ドリル。"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#FFF5F8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="あなうめ算数" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./pwa-192x192.png" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="manifest" href="./gh-manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Outfit:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./gh-app.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "react": "https://esm.sh/react@19.0.1",
+          "react/jsx-runtime": "https://esm.sh/react@19.0.1/jsx-runtime",
+          "react-dom/client": "https://esm.sh/react-dom@19.0.1/client",
+          "lucide-react": "https://esm.sh/lucide-react@0.546.0?deps=react@19.0.1"
+        }
+      }
+    </script>
+  </head>
+  <body class="bg-[#FFF5F8] text-[#4A2535] antialiased selection:bg-pink-200 selection:text-pink-950">
+    <div id="root"></div>
+    <script type="module" src="./gh-app.js"></script>
+    <script>
+      (function () {
+        var bootErr = '';
+        window.addEventListener('error', function (e) {
+          bootErr = e && e.message ? e.message : 'script error';
+        });
+        window.setTimeout(function () {
+          var root = document.getElementById('root');
+          if (root && root.children.length === 0) {
+            root.innerHTML =
+              '<div style="padding:24px;font-family:sans-serif;color:#4A2535;max-width:480px;margin:40px auto;background:#fff;border:2px solid #FBCFE8;border-radius:20px;line-height:1.6">' +
+              '<h2 style="margin:0 0 8px;font-size:18px;">画面の読み込みに時間がかかっています</h2>' +
+              '<p style="margin:0;font-size:14px;">インターネット接続を確認し、数秒待ってから再読み込みしてください。</p>' +
+              (bootErr ? '<p style="margin:12px 0 0;font-size:12px;color:#88586E;">(' + bootErr + ')</p>' : '') +
+              '</div>';
+          }
+        }, 6000);
+      })();
+    </script>
+  </body>
+</html>
