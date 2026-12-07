@@ -1,4 +1,4 @@
-const CACHE_NAME = 'anaume-sansu-gh-v6';
+const CACHE_NAME = 'anaume-sansu-gh-v8';
 const APP_ASSETS = [
   './play.html',
   './gh-app.css',

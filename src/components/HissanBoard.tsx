@@ -33,7 +33,7 @@ export function HissanBoard({
   const renderCell = (fixedDigit: number | null, blankIdx: number) => {
     if (fixedDigit !== null) {
       return (
-        <span className="w-10 h-10 sm:w-15 sm:h-15 flex items-center justify-center font-math text-2xl sm:text-4xl font-extrabold text-[#4A2535]">
+        <span className="w-11 h-11 sm:w-16 sm:h-16 flex items-center justify-center font-math text-3xl sm:text-5xl font-extrabold text-[#4A2535]">
           {fixedDigit}
         </span>
       );
@@ -55,7 +55,7 @@ export function HissanBoard({
         type="button"
         disabled={isCelebrating}
         onClick={() => onSelectBlank(blankIdx)}
-        className={`w-10 h-10 sm:w-15 sm:h-15 rounded-xl sm:rounded-2xl border-[2.5px] sm:border-[3px] font-math text-2xl sm:text-4xl font-extrabold flex items-center justify-center transition-all duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500 ${stateClass}`}
+        className={`w-11 h-11 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl border-[2.5px] sm:border-[3px] font-math text-3xl sm:text-5xl font-extrabold flex items-center justify-center transition-all duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500 ${stateClass}`}
         aria-label={`あなうめ ${blankIdx + 1}`}
       >
         {digitValue !== null && digitValue !== undefined ? digitValue : ''}
@@ -65,7 +65,7 @@ export function HissanBoard({
 
   return (
     <div
-      className="inline-grid grid-cols-[1.75rem_2.5rem_2.5rem_2.5rem] sm:grid-cols-[2.75rem_3.75rem_3.75rem_3.75rem] items-center justify-items-center gap-x-1 sm:gap-x-2.5 gap-y-1 sm:gap-y-1.5 select-none"
+      className="inline-grid grid-cols-[2rem_2.75rem_2.75rem_2.75rem] sm:grid-cols-[2.75rem_4rem_4rem_4rem] items-center justify-items-center gap-x-1 sm:gap-x-2.5 gap-y-1 sm:gap-y-1.5 select-none"
       aria-label="ひっさんのもんだい"
     >
       {/* Row 1: Top addend */}
@@ -87,13 +87,13 @@ export function HissanBoard({
 
       {/* Row 3: Target sum */}
       <span />
-      <span className="w-10 h-8 sm:w-15 sm:h-12 flex items-center justify-center font-math text-2xl sm:text-4xl font-extrabold text-[#4A2535]">
+      <span className="w-11 h-9 sm:w-16 sm:h-13 flex items-center justify-center font-math text-3xl sm:text-5xl font-extrabold text-[#4A2535]">
         {hundredsDigit}
       </span>
-      <span className="w-10 h-8 sm:w-15 sm:h-12 flex items-center justify-center font-math text-2xl sm:text-4xl font-extrabold text-[#4A2535]">
+      <span className="w-11 h-9 sm:w-16 sm:h-13 flex items-center justify-center font-math text-3xl sm:text-5xl font-extrabold text-[#4A2535]">
         {tensDigit}
       </span>
-      <span className="w-10 h-8 sm:w-15 sm:h-12 flex items-center justify-center font-math text-2xl sm:text-4xl font-extrabold text-[#4A2535]">
+      <span className="w-11 h-9 sm:w-16 sm:h-13 flex items-center justify-center font-math text-3xl sm:text-5xl font-extrabold text-[#4A2535]">
         {onesDigit}
       </span>
     </div>

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  CheckCircle2,
   RefreshCw,
   RotateCcw,
+  Trophy,
   Volume2,
   VolumeX,
   XCircle,
@@ -23,7 +23,6 @@ import {
 } from './types/drill';
 import {
   evaluateHissanSubmission,
-  formatProblemAsText,
   generateProblemSet,
 } from './utils/problemGenerator';
 import { playPinponSound, playTryAgainSound, unlockAudio } from './utils/sound';
@@ -42,12 +41,38 @@ function loadHistory(): SessionRecord[] {
   }
 }
 
-function saveHistory(records: SessionRecord[]): void {
+function sortByRank(records: SessionRecord[]): SessionRecord[] {
+  return [...records].sort((a, b) => {
+    const scoreA =
+      a.totalCount > 0 ? Math.round((a.correctCount / a.totalCount) * 100) : 0;
+    const scoreB =
+      b.totalCount > 0 ? Math.round((b.correctCount / b.totalCount) * 100) : 0;
+    if (scoreB !== scoreA) return scoreB - scoreA;
+    if (a.elapsedSeconds !== b.elapsedSeconds) {
+      return a.elapsedSeconds - b.elapsedSeconds;
+    }
+    return b.timestamp - a.timestamp;
+  });
+}
+
+function saveHistory(records: SessionRecord[]): SessionRecord[] {
+  const rankedTop = sortByRank(records).slice(0, 20);
+  const recent = [...records]
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, 30);
+  const map = new Map<string, SessionRecord>();
+  for (const r of [...recent, ...rankedTop]) {
+    map.set(r.id, r);
+  }
+  const merged = Array.from(map.values()).sort(
+    (a, b) => b.timestamp - a.timestamp
+  );
   try {
-    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(records.slice(0, 20)));
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(merged));
   } catch {
     // Ignore storage quota errors
   }
+  return merged;
 }
 
 export default function App() {
@@ -77,6 +102,8 @@ export default function App() {
   const [startedAt, setStartedAt] = useState<number>(() => Date.now());
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [history, setHistory] = useState<SessionRecord[]>(() => loadHistory());
+  const [isRetrySession, setIsRetrySession] = useState(false);
+  const [latestSessionId, setLatestSessionId] = useState<string | null>(null);
 
   const advanceTimerRef = useRef<number | null>(null);
   const currentProblem = problems[currentIndex];
@@ -127,6 +154,8 @@ export default function App() {
       setCurrentAttempts(0);
       setFeedback(null);
       setAnswers([]);
+      setIsRetrySession(false);
+      setLatestSessionId(null);
       setStartedAt(Date.now());
       setElapsedSeconds(0);
       setScreen('playing');
@@ -303,21 +332,22 @@ export default function App() {
         setElapsedSeconds(totalElapsed);
         setScreen('result');
 
-        const firstTryCount = nextAnswers.filter((a) => a.isCorrect).length;
-        const newRecord: SessionRecord = {
-          id: `${Date.now()}`,
-          timestamp: Date.now(),
-          category: config.category,
-          difficulty: config.difficulty,
-          totalCount: problems.length,
-          correctCount: firstTryCount,
-          elapsedSeconds: totalElapsed,
-        };
-        setHistory((prev) => {
-          const next = [newRecord, ...prev].slice(0, 20);
-          saveHistory(next);
-          return next;
-        });
+        if (!isRetrySession && problems.length >= 10) {
+          const firstTryCount = nextAnswers.filter((a) => a.isCorrect).length;
+          const newRecord: SessionRecord = {
+            id: `${Date.now()}`,
+            timestamp: Date.now(),
+            category: config.category,
+            difficulty: config.difficulty,
+            totalCount: problems.length,
+            correctCount: firstTryCount,
+            elapsedSeconds: totalElapsed,
+          };
+          setLatestSessionId(newRecord.id);
+          setHistory((prev) => saveHistory([newRecord, ...prev]));
+        } else {
+          setLatestSessionId(null);
+        }
       } else {
         const nextProblem = problems[currentIndex + 1];
         setCurrentIndex((prev) => prev + 1);
@@ -338,6 +368,7 @@ export default function App() {
     hissanDigits,
     inputValue,
     isCelebrating,
+    isRetrySession,
     problems,
     resetHissanForProblem,
     screen,
@@ -404,6 +435,8 @@ export default function App() {
     setCurrentAttempts(0);
     setFeedback(null);
     setAnswers([]);
+    setIsRetrySession(true);
+    setLatestSessionId(null);
     setStartedAt(Date.now());
     setElapsedSeconds(0);
     setScreen('playing');
@@ -416,11 +449,14 @@ export default function App() {
       ? Math.round((firstTryCorrectCount / problems.length) * 100)
       : 0;
   const latestRecord = history[0];
+  const top10Records = sortByRank(
+    history.filter((r) => r.totalCount >= 10)
+  ).slice(0, 10);
 
   return (
-    <div className="h-dvh w-full overflow-hidden flex flex-col bg-[#FFF5F8] text-[#4A2535]">
+    <div className="h-dvh w-full overflow-hidden flex flex-col bg-[#FFF5F8] text-[#4A2535] pb-[env(safe-area-inset-bottom)]">
       {/* Compact Top Header */}
-      <header className="h-12 sm:h-14 shrink-0 border-b-2 border-pink-100 bg-white px-3 sm:px-6 flex items-center justify-between gap-3">
+      <header className="h-10 sm:h-14 shrink-0 border-b-2 border-pink-100 bg-white px-3 sm:px-6 flex items-center justify-between gap-2">
         {screen === 'start' ? (
           <>
             <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-[#4A2535] whitespace-nowrap shrink-0">
@@ -490,9 +526,9 @@ export default function App() {
 
       {/* Screen 2: Single-Screen Interactive Drill */}
       {screen === 'playing' && currentProblem && (
-        <main className="flex-1 min-h-0 w-full max-w-5xl mx-auto px-3 sm:px-6 py-1.5 sm:py-5 flex flex-col lg:grid lg:grid-cols-12 gap-2 sm:gap-5">
-          {/* Equation Stage */}
-          <section className="relative flex-1 min-h-0 overflow-hidden lg:col-span-7 rounded-3xl border-2 border-pink-200 bg-white p-2.5 sm:p-6 flex flex-col justify-between">
+        <main className="flex-1 min-h-0 w-full max-w-5xl mx-auto px-2.5 sm:px-6 py-1.5 sm:py-4 flex flex-col lg:grid lg:grid-cols-12 gap-1.5 sm:gap-4">
+          {/* Equation Stage (Expanded) */}
+          <section className="relative flex-1 min-h-0 overflow-hidden lg:col-span-8 rounded-3xl border-2 border-pink-200 bg-white p-2.5 sm:p-6 flex flex-col justify-between">
             {/* Question Header with Mole Mascot in front */}
             <div className="shrink-0 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -504,9 +540,9 @@ export default function App() {
                         : 'oops'
                       : 'thinking'
                   }
-                  className="w-9 h-9 sm:w-13 sm:h-13"
+                  className="w-8 h-8 sm:w-13 sm:h-13"
                 />
-                <span className="text-sm sm:text-base font-extrabold text-[#4A2535]">
+                <span className="text-xs sm:text-base font-extrabold text-[#4A2535]">
                   だい {currentIndex + 1} もん
                 </span>
               </div>
@@ -516,7 +552,7 @@ export default function App() {
             </div>
 
             {/* Equation or Hissan Stage + Big 〇 Overlay on Correct */}
-            <div className="relative flex-1 min-h-0 flex items-center justify-center py-0.5 sm:py-2">
+            <div className="relative flex-1 min-h-0 flex items-center justify-center py-1 sm:py-2">
               {currentProblem.hissan ? (
                 <HissanBoard
                   puzzle={currentProblem.hissan}
@@ -526,7 +562,7 @@ export default function App() {
                   onSelectBlank={setActiveHissanBlank}
                 />
               ) : (
-                <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 font-math text-4xl sm:text-5xl md:text-[54px] font-extrabold text-[#4A2535]">
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 font-math text-[42px] sm:text-5xl md:text-6xl font-extrabold text-[#4A2535]">
                   {currentProblem.operators.map((op, i) => {
                     const isBlank = i === currentProblem.blankIndex;
                     return (
@@ -607,7 +643,7 @@ export default function App() {
 
             {/* Fixed-height Feedback Strip (shown only on wrong attempts) */}
             <div
-              className={`h-9 sm:h-13 shrink-0 rounded-2xl px-3 sm:px-4 flex items-center justify-center gap-2 text-xs sm:text-base font-extrabold transition-colors ${
+              className={`h-7 sm:h-11 shrink-0 rounded-xl sm:rounded-2xl px-2.5 sm:px-4 flex items-center justify-center gap-1.5 text-xs sm:text-base font-extrabold transition-colors ${
                 feedback && !feedback.isCorrect
                   ? 'border-2 border-rose-300 bg-rose-50 text-rose-900'
                   : 'border-2 border-transparent bg-transparent'
@@ -630,8 +666,8 @@ export default function App() {
             </div>
           </section>
 
-          {/* Numeric Keypad */}
-          <section className="shrink-0 lg:col-span-5 lg:self-center rounded-3xl border-2 border-pink-200 bg-white p-2.5 sm:p-5">
+          {/* Numeric Keypad (Compact) */}
+          <section className="shrink-0 lg:col-span-4 lg:self-center rounded-3xl border-2 border-pink-200 bg-white p-2 sm:p-4">
             <NumericKeypad
               value={inputValue}
               hasAnyInput={
@@ -657,9 +693,9 @@ export default function App() {
 
       {/* Screen 3: Results & Review */}
       {screen === 'result' && (
-        <main className="flex-1 min-h-0 w-full max-w-4xl mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col gap-2.5 sm:gap-4">
+        <main className="flex-1 min-h-0 w-full max-w-4xl mx-auto px-3 sm:px-6 py-2 sm:py-5 flex flex-col gap-2 sm:gap-4">
           {/* Top Score Summary Card */}
-          <section className="shrink-0 rounded-3xl border-2 border-pink-200 bg-white p-3.5 sm:p-5 flex items-center justify-between gap-3 sm:gap-6">
+          <section className="shrink-0 rounded-2xl sm:rounded-3xl border-2 border-pink-200 bg-white p-2.5 sm:p-5 flex items-center justify-between gap-3 sm:gap-6">
             <div className="flex items-center gap-3 sm:gap-5 min-w-0">
               <HanamaruStamp scorePercent={scorePercent} size="sm" />
               <div className="min-w-0">
@@ -693,62 +729,90 @@ export default function App() {
             />
           </section>
 
-          {/* Internally scrollable Review List so outer page never scrolls */}
-          <section className="flex-1 min-h-0 rounded-3xl border-2 border-pink-200 bg-white p-3.5 sm:p-5 flex flex-col">
-            <div className="shrink-0 flex items-baseline justify-between gap-2 pb-2 border-b border-pink-100">
-              <h2 className="text-sm sm:text-base font-extrabold text-[#4A2535]">
-                まるつけ けっか
+          {/* Top 10 Past Results Ranking (internally scrollable so outer page never scrolls) */}
+          <section className="flex-1 min-h-0 rounded-2xl sm:rounded-3xl border-2 border-pink-200 bg-white p-3 sm:p-5 flex flex-col">
+            <div className="shrink-0 flex items-center justify-between gap-2 pb-2 border-b border-pink-100">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#4A2535] flex items-center gap-1.5">
+                <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500 shrink-0" />
+                <span>かこの けっか じょうい10い</span>
               </h2>
               <span className="font-mono-tabular text-xs font-bold text-[#8A5B71]">
-                1かいめ {firstTryCorrectCount} · やりなおし {retryNeededCount}
+                トップ {top10Records.length}
               </span>
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-pink-50 pr-1">
-              {answers.map((item, idx) => (
-                <div
-                  key={item.problem.id}
-                  className="py-2.5 flex items-center justify-between gap-2 text-sm sm:text-base"
-                >
-                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                    <span className="font-mono-tabular text-xs font-bold text-pink-400 w-6 shrink-0">
-                      ({idx + 1})
-                    </span>
-                    <span className="font-math font-extrabold text-[#4A2535] truncate">
-                      {item.hissanUserEquation ??
-                        formatProblemAsText(item.problem)}
-                    </span>
-                  </div>
-
-                  {item.isCorrect ? (
-                    <span className="inline-flex items-center gap-1 font-bold text-teal-700 text-xs sm:text-sm shrink-0">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span className="font-math">
-                        {item.problem.hissan ? '〇' : `〇 ${item.problem.answer}`}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 font-bold text-rose-600 text-xs sm:text-sm shrink-0">
-                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                      <span className="font-math">
-                        {item.problem.hissan
-                          ? `${item.attempts}かいめ`
-                          : `${item.problem.answer}（${item.attempts}かいめ）`}
-                      </span>
-                    </span>
-                  )}
+              {top10Records.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-xs sm:text-sm font-bold text-[#8A5B71] py-6">
+                  まだ きろくが ありません
                 </div>
-              ))}
+              ) : (
+                top10Records.map((rec, idx) => {
+                  const recPercent =
+                    rec.totalCount > 0
+                      ? Math.round((rec.correctCount / rec.totalCount) * 100)
+                      : 0;
+                  const isCurrent = rec.id === latestSessionId;
+                  const rankBadgeClass =
+                    idx === 0
+                      ? 'bg-amber-400 text-white'
+                      : idx === 1
+                      ? 'bg-purple-400 text-white'
+                      : idx === 2
+                      ? 'bg-orange-400 text-white'
+                      : 'bg-pink-100 text-pink-700';
+
+                  return (
+                    <div
+                      key={rec.id}
+                      className={`py-2 px-1.5 flex items-center justify-between gap-2 text-xs sm:text-base rounded-xl ${
+                        isCurrent ? 'bg-pink-50/90' : ''
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <span
+                          className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full font-mono-tabular text-xs sm:text-sm font-extrabold flex items-center justify-center shrink-0 ${rankBadgeClass}`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <span className="font-extrabold text-[#4A2535] truncate">
+                          {CATEGORY_LABELS[rec.category]}
+                          <span className="mx-1 text-pink-300" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="text-[#7B5265]">
+                            {DIFFICULTY_LABELS[rec.difficulty]}
+                          </span>
+                        </span>
+                        {isCurrent && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-pink-500 text-white text-[10px] font-extrabold shrink-0">
+                            こんかい
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 sm:gap-3 shrink-0 font-math font-extrabold">
+                        <span className="text-pink-600 text-sm sm:text-lg">
+                          {recPercent}点
+                        </span>
+                        <span className="font-mono-tabular text-xs sm:text-sm text-[#7B5265] w-11 text-right">
+                          {rec.elapsedSeconds}秒
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </section>
 
           {/* Bottom Action Row */}
-          <section className="shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
+          <section className="shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-3">
             {retryNeededCount > 0 && (
               <button
                 type="button"
                 onClick={handleRetryWrongOnly}
-                className="h-12 sm:h-14 rounded-2xl border-b-4 border-purple-700 bg-purple-500 px-4 text-sm sm:text-base font-extrabold text-white flex items-center justify-center gap-1.5 hover:bg-purple-600 active:border-b-2 active:translate-y-[2px] transition-transform whitespace-nowrap"
+                className="h-10.5 sm:h-14 rounded-2xl border-b-4 border-purple-700 bg-purple-500 px-4 text-sm sm:text-base font-extrabold text-white flex items-center justify-center gap-1.5 hover:bg-purple-600 active:border-b-2 active:translate-y-[2px] transition-transform whitespace-nowrap"
               >
                 <RotateCcw className="w-4 h-4 shrink-0" />
                 <span>やりなおした {retryNeededCount}もん</span>
@@ -758,7 +822,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleStartDrill()}
-              className={`h-12 sm:h-14 rounded-2xl border-b-4 border-pink-700 bg-pink-500 px-4 text-sm sm:text-base font-extrabold text-white flex items-center justify-center gap-1.5 hover:bg-pink-600 active:border-b-2 active:translate-y-[2px] transition-transform whitespace-nowrap ${
+              className={`h-10.5 sm:h-14 rounded-2xl border-b-4 border-pink-700 bg-pink-500 px-4 text-sm sm:text-base font-extrabold text-white flex items-center justify-center gap-1.5 hover:bg-pink-600 active:border-b-2 active:translate-y-[2px] transition-transform whitespace-nowrap ${
                 retryNeededCount === 0 ? 'sm:col-span-2' : ''
               }`}
             >
@@ -769,7 +833,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleBackToStart}
-              className="h-12 sm:h-14 rounded-2xl border-2 border-pink-200 border-b-4 bg-white px-4 text-sm sm:text-base font-extrabold text-[#5C3647] flex items-center justify-center gap-1.5 hover:bg-pink-50 active:border-b-2 active:translate-y-[2px] transition-transform whitespace-nowrap"
+              className="h-10.5 sm:h-14 rounded-2xl border-2 border-pink-200 border-b-4 bg-white px-4 text-sm sm:text-base font-extrabold text-[#5C3647] flex items-center justify-center gap-1.5 hover:bg-pink-50 active:border-b-2 active:translate-y-[2px] transition-transform whitespace-nowrap"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>メニューに戻る</span>
@@ -800,7 +864,7 @@ function BlankSlot({
 
   return (
     <span
-      className={`inline-flex items-center justify-center min-w-[66px] sm:min-w-[88px] h-[58px] sm:h-[74px] px-2.5 rounded-2xl border-[3px] transition-colors duration-150 ${stateClass}`}
+      className={`inline-flex items-center justify-center min-w-[70px] sm:min-w-[94px] h-[62px] sm:h-[80px] px-2.5 rounded-2xl border-[3px] transition-colors duration-150 ${stateClass}`}
       aria-label="あなうめのしかく"
     >
       {display}
