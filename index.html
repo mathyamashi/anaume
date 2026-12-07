@@ -49,15 +49,28 @@
         if (
           isUnbuiltRoot &&
           window.location.hostname.endsWith('.github.io') &&
+          path.indexOf('/public/app') === -1 &&
           path.indexOf('/docs') === -1
         ) {
-          fetch(base + 'docs/index.html', { method: 'HEAD' })
+          fetch(base + 'public/app/index.html', { method: 'HEAD' })
             .then(function (res) {
               if (res.ok) {
                 window.location.replace(
-                  base + 'docs/' + window.location.search + window.location.hash
+                  base + 'public/app/' + window.location.search + window.location.hash
                 );
+                return true;
               }
+              return false;
+            })
+            .then(function (redirected) {
+              if (redirected) return;
+              return fetch(base + 'docs/index.html', { method: 'HEAD' }).then(function (res) {
+                if (res.ok) {
+                  window.location.replace(
+                    base + 'docs/' + window.location.search + window.location.hash
+                  );
+                }
+              });
             })
             .catch(function () {});
         }
@@ -68,7 +81,7 @@
             root.innerHTML =
               '<div style="padding:24px;font-family:sans-serif;color:#4A2535;max-width:480px;margin:40px auto;background:#fff;border:2px solid #FBCFE8;border-radius:20px;line-height:1.6">' +
               '<h2 style="margin:0 0 8px;font-size:18px;">画面を読み込めませんでした</h2>' +
-              '<p style="margin:0;font-size:14px;">GitHub Pagesの <strong>Settings → Pages → Branch</strong> のフォルダを <strong>「/docs」</strong> に設定し、数分待ってから再読み込みしてください。</p>' +
+              '<p style="margin:0;font-size:14px;">GitHub の <strong>Settings → Pages</strong> で、Source を <strong>「Deploy from a branch」</strong>、Branch のフォルダを <strong>「/ (root)」</strong> に設定し、数分待ってから再読み込みしてください。</p>' +
               '</div>';
           }
         }, 1800);

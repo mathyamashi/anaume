@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build && node -e \"const fs=require('fs');fs.rmSync('docs',{recursive:true,force:true});fs.cpSync('dist','docs',{recursive:true,force:true});fs.writeFileSync('docs/.nojekyll','');\"",
+    "build": "node -e \"const fs=require('fs');fs.rmSync('public/app',{recursive:true,force:true});\" && vite build && node -e \"const fs=require('fs');fs.rmSync('public/app',{recursive:true,force:true});fs.cpSync('dist','public/app',{recursive:true,force:true});fs.rmSync('docs',{recursive:true,force:true});fs.cpSync('dist','docs',{recursive:true,force:true});fs.writeFileSync('docs/.nojekyll','');\"",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
@@ -29,7 +29,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
