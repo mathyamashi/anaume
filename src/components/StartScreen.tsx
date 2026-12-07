@@ -2,7 +2,6 @@ import { Heart } from 'lucide-react';
 import { MoleMascot } from './MoleMascot';
 import {
   CATEGORY_LABELS,
-  CATEGORY_SHORT_DESC,
   CATEGORY_SYMBOLS,
   DIFFICULTY_LABELS,
   DifficultyLevel,
@@ -23,13 +22,12 @@ const CATEGORIES: DrillCategory[] = [
   'subtraction',
   'mixed',
   'multiplication',
+  'hissan',
 ];
 
 const DIFFICULTIES: DifficultyLevel[] = ['easy', 'normal', 'challenge'];
 const MULTIPLICATION_SCOPES: MultiplicationScope[] = [
   'all',
-  '1to5',
-  '6to9',
   '2',
   '3',
   '4',
@@ -76,6 +74,13 @@ const CATEGORY_STYLES: Record<
       'border-pink-200 border-b-pink-300 bg-white text-rose-950 hover:border-teal-300 hover:bg-teal-50/50',
     symbolBox: 'bg-teal-400 text-white',
   },
+  hissan: {
+    activeCard:
+      'border-sky-400 border-b-sky-500 bg-sky-50 text-sky-950 ring-2 ring-sky-200',
+    inactiveCard:
+      'border-pink-200 border-b-pink-300 bg-white text-rose-950 hover:border-sky-300 hover:bg-sky-50/50',
+    symbolBox: 'bg-sky-400 text-white',
+  },
 };
 
 export function StartScreen({
@@ -93,17 +98,19 @@ export function StartScreen({
         </h1>
       </div>
 
-      {/* 4 Pastel Pop Course Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 shrink-0">
+      {/* 5 Pastel Pop Course Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-3 shrink-0">
         {CATEGORIES.map((cat) => {
           const active = config.category === cat;
           const style = CATEGORY_STYLES[cat];
+          const mobileSpanClass =
+            cat === 'hissan' ? 'col-span-2 sm:col-span-1' : '';
           return (
             <button
               key={cat}
               type="button"
               onClick={() => onChangeConfig({ category: cat })}
-              className={`rounded-3xl border-2 border-b-4 p-2.5 sm:p-4 text-left flex sm:flex-col items-center sm:items-start gap-2.5 sm:gap-2 transition-all duration-100 active:translate-y-[2px] active:border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500 ${
+              className={`rounded-3xl border-2 border-b-4 p-2.5 sm:p-4 text-left flex sm:flex-col items-center sm:items-start gap-2.5 sm:gap-2 transition-all duration-100 active:translate-y-[2px] active:border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500 ${mobileSpanClass} ${
                 active ? style.activeCard : style.inactiveCard
               }`}
             >
@@ -116,9 +123,6 @@ export function StartScreen({
               <div className="min-w-0">
                 <div className="text-sm sm:text-lg font-extrabold leading-tight whitespace-nowrap">
                   {CATEGORY_LABELS[cat]}
-                </div>
-                <div className="text-[11px] sm:text-xs font-medium text-[#7B5265] truncate mt-0.5">
-                  {CATEGORY_SHORT_DESC[cat]}
                 </div>
               </div>
             </button>
@@ -159,17 +163,10 @@ export function StartScreen({
             <div className="text-xs font-extrabold text-[#7B5265] mb-1.5">
               れんしゅうする 段
             </div>
-            <div className="grid grid-cols-6 gap-1.5">
+            <div className="grid grid-cols-5 md:grid-cols-9 gap-1.5">
               {MULTIPLICATION_SCOPES.map((scope) => {
                 const active = config.multiplicationScope === scope;
-                const shortLabel =
-                  scope === 'all'
-                    ? 'ぜんぶ'
-                    : scope === '1to5'
-                    ? '1〜5'
-                    : scope === '6to9'
-                    ? '6〜9'
-                    : `${scope}段`;
+                const shortLabel = scope === 'all' ? 'ぜんぶ' : `${scope}段`;
                 return (
                   <button
                     key={scope}

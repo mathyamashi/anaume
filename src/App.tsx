@@ -9,9 +9,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import { HanamaruStamp } from './components/HanamaruStamp';
+import { HissanBoard } from './components/HissanBoard';
 import { MoleMascot } from './components/MoleMascot';
 import { NumericKeypad } from './components/NumericKeypad';
-import { PWAInstallButton } from './components/PWAInstallButton';
 import { StartScreen } from './components/StartScreen';
 import {
   AnsweredProblem,
@@ -21,7 +21,11 @@ import {
   Problem,
   SessionRecord,
 } from './types/drill';
-import { formatProblemAsText, generateProblemSet } from './utils/problemGenerator';
+import {
+  evaluateHissanSubmission,
+  formatProblemAsText,
+  generateProblemSet,
+} from './utils/problemGenerator';
 import { playPinponSound, playTryAgainSound, unlockAudio } from './utils/sound';
 
 const HISTORY_STORAGE_KEY = 'anaume_sansu_2nen_history_v1';
@@ -59,10 +63,13 @@ export default function App() {
   const [problems, setProblems] = useState<Problem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [inputValue, setInputValue] = useState('');
+  const [hissanDigits, setHissanDigits] = useState<(number | null)[]>([]);
+  const [activeHissanBlank, setActiveHissanBlank] = useState(0);
   const [currentAttempts, setCurrentAttempts] = useState(0);
   const [feedback, setFeedback] = useState<{
     isCorrect: boolean;
     submittedAnswer: number;
+    message?: string;
   } | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
@@ -95,6 +102,18 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, [screen, startedAt]);
 
+  const resetHissanForProblem = useCallback((problem?: Problem) => {
+    if (problem?.hissan) {
+      setHissanDigits(
+        Array<number | null>(problem.hissan.solutionDigits.length).fill(null)
+      );
+      setActiveHissanBlank(0);
+    } else {
+      setHissanDigits([]);
+      setActiveHissanBlank(0);
+    }
+  }, []);
+
   const handleStartDrill = useCallback(
     (overrideConfig?: DrillConfig) => {
       clearAdvanceTimer();
@@ -104,6 +123,7 @@ export default function App() {
       setProblems(nextProblems);
       setCurrentIndex(0);
       setInputValue('');
+      resetHissanForProblem(nextProblems[0]);
       setCurrentAttempts(0);
       setFeedback(null);
       setAnswers([]);
@@ -111,7 +131,7 @@ export default function App() {
       setElapsedSeconds(0);
       setScreen('playing');
     },
-    [clearAdvanceTimer, config, soundEnabled]
+    [clearAdvanceTimer, config, resetHissanForProblem, soundEnabled]
   );
 
   const handleBackToStart = useCallback(() => {
@@ -127,54 +147,144 @@ export default function App() {
     (digit: string) => {
       if (isCelebrating || screen !== 'playing') return;
       if (soundEnabled) unlockAudio();
+
+      if (currentProblem?.hissan) {
+        const len = currentProblem.hissan.solutionDigits.length;
+        const nextDigits = [...hissanDigits];
+        nextDigits[activeHissanBlank] = Number(digit);
+        setHissanDigits(nextDigits);
+
+        // Move focus to the next empty □ if any remain
+        let nextFocus = activeHissanBlank;
+        let foundEmpty = false;
+        for (let offset = 1; offset <= len; offset++) {
+          const candidate = (activeHissanBlank + offset) % len;
+          if (nextDigits[candidate] === null || nextDigits[candidate] === undefined) {
+            nextFocus = candidate;
+            foundEmpty = true;
+            break;
+          }
+        }
+        if (!foundEmpty && activeHissanBlank + 1 < len) {
+          nextFocus = activeHissanBlank + 1;
+        }
+        setActiveHissanBlank(nextFocus);
+        return;
+      }
+
       setInputValue((prev) => {
         if (prev.length >= 3) return prev;
         if (prev === '0') return digit;
         return prev + digit;
       });
     },
-    [isCelebrating, screen, soundEnabled]
+    [
+      activeHissanBlank,
+      currentProblem,
+      hissanDigits,
+      isCelebrating,
+      screen,
+      soundEnabled,
+    ]
   );
 
   const handleBackspace = useCallback(() => {
     if (isCelebrating || screen !== 'playing') return;
-    setInputValue((prev) => prev.slice(0, -1));
-  }, [isCelebrating, screen]);
 
-  const handleClearInput = useCallback(() => {
-    if (isCelebrating || screen !== 'playing') return;
-    setInputValue('');
-  }, [isCelebrating, screen]);
-
-  const handleSubmit = useCallback(() => {
-    if (
-      !currentProblem ||
-      isCelebrating ||
-      screen !== 'playing' ||
-      inputValue.length === 0
-    ) {
+    if (currentProblem?.hissan) {
+      const nextDigits = [...hissanDigits];
+      if (
+        nextDigits[activeHissanBlank] !== null &&
+        nextDigits[activeHissanBlank] !== undefined
+      ) {
+        nextDigits[activeHissanBlank] = null;
+        setHissanDigits(nextDigits);
+      } else if (activeHissanBlank > 0) {
+        nextDigits[activeHissanBlank - 1] = null;
+        setHissanDigits(nextDigits);
+        setActiveHissanBlank(activeHissanBlank - 1);
+      } else {
+        let lastFilled = -1;
+        for (let idx = nextDigits.length - 1; idx >= 0; idx--) {
+          if (nextDigits[idx] !== null && nextDigits[idx] !== undefined) {
+            lastFilled = idx;
+            break;
+          }
+        }
+        if (lastFilled !== -1) {
+          nextDigits[lastFilled] = null;
+          setHissanDigits(nextDigits);
+          setActiveHissanBlank(lastFilled);
+        }
+      }
       return;
     }
 
-    const parsed = Number(inputValue);
-    const totalAttempts = currentAttempts + 1;
+    setInputValue((prev) => prev.slice(0, -1));
+  }, [activeHissanBlank, currentProblem, hissanDigits, isCelebrating, screen]);
 
-    if (parsed !== currentProblem.answer) {
-      // Wrong answer: encourage retry until correct, keep on same question
-      if (soundEnabled) playTryAgainSound();
-      setCurrentAttempts(totalAttempts);
-      setFeedback({ isCorrect: false, submittedAnswer: parsed });
-      setInputValue('');
+  const handleClearInput = useCallback(() => {
+    if (isCelebrating || screen !== 'playing') return;
+    if (currentProblem?.hissan) {
+      resetHissanForProblem(currentProblem);
       return;
+    }
+    setInputValue('');
+  }, [currentProblem, isCelebrating, resetHissanForProblem, screen]);
+
+  const handleSubmit = useCallback(() => {
+    if (!currentProblem || isCelebrating || screen !== 'playing') {
+      return;
+    }
+
+    const totalAttempts = currentAttempts + 1;
+    let userAnswerValue: number;
+    let hissanEquation: string | undefined;
+
+    if (currentProblem.hissan) {
+      const evalResult = evaluateHissanSubmission(
+        currentProblem.hissan,
+        hissanDigits
+      );
+      if (!evalResult.isComplete) return;
+
+      if (!evalResult.isCorrect) {
+        if (soundEnabled) playTryAgainSound();
+        setCurrentAttempts(totalAttempts);
+        setFeedback({
+          isCorrect: false,
+          submittedAnswer: evalResult.actualSum,
+          message: `たすと ${evalResult.actualSum} に なるよ！ もういちど！`,
+        });
+        return;
+      }
+
+      userAnswerValue = evalResult.actualSum;
+      hissanEquation = evalResult.equationText;
+    } else {
+      if (inputValue.length === 0) return;
+      const parsed = Number(inputValue);
+
+      if (parsed !== currentProblem.answer) {
+        // Wrong answer: encourage retry until correct, keep on same question
+        if (soundEnabled) playTryAgainSound();
+        setCurrentAttempts(totalAttempts);
+        setFeedback({ isCorrect: false, submittedAnswer: parsed });
+        setInputValue('');
+        return;
+      }
+
+      userAnswerValue = parsed;
     }
 
     // Correct answer: show 〇, play ピンポン！, and auto-advance
     if (soundEnabled) playPinponSound();
-    setFeedback({ isCorrect: true, submittedAnswer: parsed });
+    setFeedback({ isCorrect: true, submittedAnswer: userAnswerValue });
 
     const record: AnsweredProblem = {
       problem: currentProblem,
-      userAnswer: parsed,
+      userAnswer: userAnswerValue,
+      hissanUserEquation: hissanEquation,
       isCorrect: totalAttempts === 1,
       attempts: totalAttempts,
     };
@@ -209,8 +319,10 @@ export default function App() {
           return next;
         });
       } else {
+        const nextProblem = problems[currentIndex + 1];
         setCurrentIndex((prev) => prev + 1);
         setInputValue('');
+        resetHissanForProblem(nextProblem);
         setCurrentAttempts(0);
         setFeedback(null);
       }
@@ -223,9 +335,11 @@ export default function App() {
     currentAttempts,
     currentIndex,
     currentProblem,
+    hissanDigits,
     inputValue,
     isCelebrating,
-    problems.length,
+    problems,
+    resetHissanForProblem,
     screen,
     soundEnabled,
     startedAt,
@@ -249,12 +363,22 @@ export default function App() {
       } else if (e.key === 'Enter') {
         e.preventDefault();
         handleSubmit();
+      } else if (
+        currentProblem?.hissan &&
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+      ) {
+        e.preventDefault();
+        const len = currentProblem.hissan.solutionDigits.length;
+        setActiveHissanBlank((prev) =>
+          e.key === 'ArrowRight' ? (prev + 1) % len : (prev - 1 + len) % len
+        );
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    currentProblem,
     handleBackspace,
     handleClearInput,
     handleDigit,
@@ -276,6 +400,7 @@ export default function App() {
     setProblems(retryProblems);
     setCurrentIndex(0);
     setInputValue('');
+    resetHissanForProblem(retryProblems[0]);
     setCurrentAttempts(0);
     setFeedback(null);
     setAnswers([]);
@@ -307,7 +432,6 @@ export default function App() {
                   {`さいきん：${CATEGORY_LABELS[latestRecord.category]} ${latestRecord.correctCount}/${latestRecord.totalCount}問`}
                 </span>
               )}
-              <PWAInstallButton />
             </div>
           </>
         ) : (
@@ -366,9 +490,9 @@ export default function App() {
 
       {/* Screen 2: Single-Screen Interactive Drill */}
       {screen === 'playing' && currentProblem && (
-        <main className="flex-1 min-h-0 w-full max-w-5xl mx-auto px-3 sm:px-6 py-2.5 sm:py-5 flex flex-col lg:grid lg:grid-cols-12 gap-2.5 sm:gap-5">
+        <main className="flex-1 min-h-0 w-full max-w-5xl mx-auto px-3 sm:px-6 py-1.5 sm:py-5 flex flex-col lg:grid lg:grid-cols-12 gap-2 sm:gap-5">
           {/* Equation Stage */}
-          <section className="relative flex-1 min-h-0 lg:col-span-7 rounded-3xl border-2 border-pink-200 bg-white p-3.5 sm:p-6 flex flex-col justify-between">
+          <section className="relative flex-1 min-h-0 overflow-hidden lg:col-span-7 rounded-3xl border-2 border-pink-200 bg-white p-2.5 sm:p-6 flex flex-col justify-between">
             {/* Question Header with Mole Mascot in front */}
             <div className="shrink-0 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -380,7 +504,7 @@ export default function App() {
                         : 'oops'
                       : 'thinking'
                   }
-                  className="w-11 h-11 sm:w-13 sm:h-13"
+                  className="w-9 h-9 sm:w-13 sm:h-13"
                 />
                 <span className="text-sm sm:text-base font-extrabold text-[#4A2535]">
                   だい {currentIndex + 1} もん
@@ -391,58 +515,72 @@ export default function App() {
               </span>
             </div>
 
-            {/* Equation with Single Square Blank + Big 〇 Overlay on Correct */}
-            <div className="relative flex-1 min-h-0 flex items-center justify-center py-2">
-              <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 font-math text-4xl sm:text-5xl md:text-[54px] font-extrabold text-[#4A2535]">
-                {currentProblem.operators.map((op, i) => {
-                  const isBlank = i === currentProblem.blankIndex;
-                  return (
-                    <span
-                      key={i}
-                      className="inline-flex items-center gap-2 sm:gap-3.5"
-                    >
-                      {isBlank ? (
-                        <BlankSlot
-                          inputValue={inputValue}
-                          isCelebrating={isCelebrating}
-                          correctAnswer={currentProblem.answer}
-                        />
-                      ) : (
-                        <span>{currentProblem.numbers[i]}</span>
-                      )}
-                      <span className="text-pink-300">{op}</span>
+            {/* Equation or Hissan Stage + Big 〇 Overlay on Correct */}
+            <div className="relative flex-1 min-h-0 flex items-center justify-center py-0.5 sm:py-2">
+              {currentProblem.hissan ? (
+                <HissanBoard
+                  puzzle={currentProblem.hissan}
+                  enteredDigits={hissanDigits}
+                  activeBlankIndex={activeHissanBlank}
+                  isCelebrating={isCelebrating}
+                  onSelectBlank={setActiveHissanBlank}
+                />
+              ) : (
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 font-math text-4xl sm:text-5xl md:text-[54px] font-extrabold text-[#4A2535]">
+                  {currentProblem.operators.map((op, i) => {
+                    const isBlank = i === currentProblem.blankIndex;
+                    return (
+                      <span
+                        key={i}
+                        className="inline-flex items-center gap-2 sm:gap-3.5"
+                      >
+                        {isBlank ? (
+                          <BlankSlot
+                            inputValue={inputValue}
+                            isCelebrating={isCelebrating}
+                            correctAnswer={currentProblem.answer}
+                          />
+                        ) : (
+                          <span>{currentProblem.numbers[i]}</span>
+                        )}
+                        <span className="text-pink-300">{op}</span>
+                      </span>
+                    );
+                  })}
+
+                  {currentProblem.operators.length ===
+                  currentProblem.blankIndex ? (
+                    <BlankSlot
+                      inputValue={inputValue}
+                      isCelebrating={isCelebrating}
+                      correctAnswer={currentProblem.answer}
+                    />
+                  ) : (
+                    <span>
+                      {currentProblem.numbers[currentProblem.operators.length]}
                     </span>
-                  );
-                })}
+                  )}
 
-                {currentProblem.operators.length ===
-                currentProblem.blankIndex ? (
-                  <BlankSlot
-                    inputValue={inputValue}
-                    isCelebrating={isCelebrating}
-                    correctAnswer={currentProblem.answer}
-                  />
-                ) : (
-                  <span>
-                    {currentProblem.numbers[currentProblem.operators.length]}
-                  </span>
-                )}
+                  <span className="text-pink-300">=</span>
 
-                <span className="text-pink-300">=</span>
-
-                {currentProblem.numbers.length - 1 ===
-                currentProblem.blankIndex ? (
-                  <BlankSlot
-                    inputValue={inputValue}
-                    isCelebrating={isCelebrating}
-                    correctAnswer={currentProblem.answer}
-                  />
-                ) : (
-                  <span>
-                    {currentProblem.numbers[currentProblem.numbers.length - 1]}
-                  </span>
-                )}
-              </div>
+                  {currentProblem.numbers.length - 1 ===
+                  currentProblem.blankIndex ? (
+                    <BlankSlot
+                      inputValue={inputValue}
+                      isCelebrating={isCelebrating}
+                      correctAnswer={currentProblem.answer}
+                    />
+                  ) : (
+                    <span>
+                      {
+                        currentProblem.numbers[
+                          currentProblem.numbers.length - 1
+                        ]
+                      }
+                    </span>
+                  )}
+                </div>
+              )}
 
               {/* Big Japanese 〇 (Maru) SVG on correct answer */}
               {isCelebrating && (
@@ -469,7 +607,7 @@ export default function App() {
 
             {/* Fixed-height Feedback Strip (shown only on wrong attempts) */}
             <div
-              className={`h-12 sm:h-14 shrink-0 rounded-2xl px-3 sm:px-4 flex items-center justify-center gap-2 text-sm sm:text-base font-extrabold transition-colors ${
+              className={`h-9 sm:h-13 shrink-0 rounded-2xl px-3 sm:px-4 flex items-center justify-center gap-2 text-xs sm:text-base font-extrabold transition-colors ${
                 feedback && !feedback.isCorrect
                   ? 'border-2 border-rose-300 bg-rose-50 text-rose-900'
                   : 'border-2 border-transparent bg-transparent'
@@ -482,9 +620,10 @@ export default function App() {
                   <span className="sr-only">せいかい</span>
                 ) : (
                   <div className="flex items-center gap-1.5">
-                    <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                    <XCircle className="w-4 h-4 sm:w-5 sm:h-5 text-rose-600 shrink-0" />
                     <span>
-                      「{feedback.submittedAnswer}」は ちがうよ！ もういちど！
+                      {feedback.message ??
+                        `「${feedback.submittedAnswer}」は ちがうよ！ もういちど！`}
                     </span>
                   </div>
                 ))}
@@ -492,9 +631,20 @@ export default function App() {
           </section>
 
           {/* Numeric Keypad */}
-          <section className="shrink-0 lg:col-span-5 lg:self-center rounded-3xl border-2 border-pink-200 bg-white p-3 sm:p-5">
+          <section className="shrink-0 lg:col-span-5 lg:self-center rounded-3xl border-2 border-pink-200 bg-white p-2.5 sm:p-5">
             <NumericKeypad
               value={inputValue}
+              hasAnyInput={
+                currentProblem.hissan
+                  ? hissanDigits.some((d) => d !== null && d !== undefined)
+                  : undefined
+              }
+              canSubmit={
+                currentProblem.hissan
+                  ? hissanDigits.length > 0 &&
+                    hissanDigits.every((d) => d !== null && d !== undefined)
+                  : undefined
+              }
               locked={isCelebrating}
               onDigit={handleDigit}
               onBackspace={handleBackspace}
@@ -565,20 +715,25 @@ export default function App() {
                       ({idx + 1})
                     </span>
                     <span className="font-math font-extrabold text-[#4A2535] truncate">
-                      {formatProblemAsText(item.problem)}
+                      {item.hissanUserEquation ??
+                        formatProblemAsText(item.problem)}
                     </span>
                   </div>
 
                   {item.isCorrect ? (
                     <span className="inline-flex items-center gap-1 font-bold text-teal-700 text-xs sm:text-sm shrink-0">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span className="font-math">〇 {item.problem.answer}</span>
+                      <span className="font-math">
+                        {item.problem.hissan ? '〇' : `〇 ${item.problem.answer}`}
+                      </span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 font-bold text-rose-600 text-xs sm:text-sm shrink-0">
                       <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                       <span className="font-math">
-                        {item.problem.answer}（{item.attempts}かいめ）
+                        {item.problem.hissan
+                          ? `${item.attempts}かいめ`
+                          : `${item.problem.answer}（${item.attempts}かいめ）`}
                       </span>
                     </span>
                   )}

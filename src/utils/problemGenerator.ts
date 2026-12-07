@@ -1,6 +1,7 @@
 import {
   DifficultyLevel,
   DrillConfig,
+  HissanPuzzle,
   MathOperator,
   MultiplicationScope,
   Problem,
@@ -225,8 +226,6 @@ function makeMixedProblem(
 
 function getAllowedDans(scope: MultiplicationScope, difficulty: DifficultyLevel): number[] {
   if (scope !== 'all') {
-    if (scope === '1to5') return [1, 2, 3, 4, 5];
-    if (scope === '6to9') return [6, 7, 8, 9];
     return [Number(scope)];
   }
 
@@ -257,7 +256,190 @@ function makeMultiplicationProblem(
   };
 }
 
+function buildHissanProblem(
+  top: number,
+  bottom: number,
+  blankMaskTop: [boolean, boolean],
+  blankMaskBottom: [boolean, boolean],
+  id: string
+): Problem {
+  const topDigits = [Math.floor(top / 10), top % 10];
+  const bottomDigits = [Math.floor(bottom / 10), bottom % 10];
+  const topRow: (number | null)[] = [
+    blankMaskTop[0] ? null : topDigits[0],
+    blankMaskTop[1] ? null : topDigits[1],
+  ];
+  const bottomRow: (number | null)[] = [
+    blankMaskBottom[0] ? null : bottomDigits[0],
+    blankMaskBottom[1] ? null : bottomDigits[1],
+  ];
+
+  const solutionDigits: number[] = [];
+  if (topRow[0] === null) solutionDigits.push(topDigits[0]);
+  if (topRow[1] === null) solutionDigits.push(topDigits[1]);
+  if (bottomRow[0] === null) solutionDigits.push(bottomDigits[0]);
+  if (bottomRow[1] === null) solutionDigits.push(bottomDigits[1]);
+
+  const result = top + bottom;
+  const hissan: HissanPuzzle = {
+    topRow,
+    bottomRow,
+    operator: '+',
+    result,
+    solutionDigits,
+  };
+
+  return {
+    id,
+    category: 'hissan',
+    numbers: [top, bottom, result],
+    operators: ['+'],
+    blankIndex: 0,
+    answer: result,
+    hissan,
+  };
+}
+
+function makeHissanProblem(difficulty: DifficultyLevel, id: string): Problem {
+  if (difficulty === 'easy') {
+    // 2-digit + 2-digit = 2-digit (no carry), 2 blanks on opposite places
+    const t1 = randInt(1, 7);
+    const t2 = randInt(1, 9 - t1);
+    const u1 = randInt(1, 8);
+    const u2 = randInt(1, 9 - u1);
+    const top = t1 * 10 + u1;
+    const bottom = t2 * 10 + u2;
+    const patternA = Math.random() < 0.5;
+    return buildHissanProblem(
+      top,
+      bottom,
+      patternA ? [false, true] : [true, false],
+      patternA ? [true, false] : [false, true],
+      id
+    );
+  }
+
+  if (difficulty === 'normal') {
+    // 2-digit + 2-digit = 3-digit (100..185) like ひっ算をつくろう①
+    let top = 71;
+    let bottom = 52;
+    for (let tries = 0; tries < 40; tries++) {
+      const a = randInt(25, 95);
+      const b = randInt(Math.max(18, 102 - a), 96);
+      if (a + b >= 102 && a + b <= 185) {
+        top = a;
+        bottom = b;
+        break;
+      }
+    }
+    const patternA = Math.random() < 0.5;
+    return buildHissanProblem(
+      top,
+      bottom,
+      patternA ? [false, true] : [true, false],
+      patternA ? [true, false] : [false, true],
+      id
+    );
+  }
+
+  // Challenge: mix of 3-blank puzzles (like □□ + □0 = 150) and carry-to-0/round-sum 2-blank puzzles (like 6□ + □7 = 150)
+  if (Math.random() < 0.55) {
+    // 3-blank puzzle where multiple valid digit combinations exist
+    const targetSum = randInt(11, 18) * 10 + (Math.random() < 0.35 ? 5 : 0);
+    const bottomOnes = targetSum % 10 === 5 ? (Math.random() < 0.5 ? 0 : 5) : 0;
+    const minTopTens = Math.max(2, Math.ceil((targetSum - 90 - 9) / 10));
+    const maxTopTens = Math.min(9, Math.floor((targetSum - 10) / 10));
+    const t1 = randInt(minTopTens, Math.max(minTopTens, maxTopTens));
+    const u1 = (targetSum - bottomOnes) % 10;
+    const remaining = targetSum - (t1 * 10 + u1) - bottomOnes;
+    const t2 = Math.floor(remaining / 10);
+
+    if (t1 >= 1 && t1 <= 9 && t2 >= 1 && t2 <= 9) {
+      const top = t1 * 10 + u1;
+      const bottom = t2 * 10 + bottomOnes;
+      const blankTopTwo = Math.random() < 0.5;
+      return buildHissanProblem(
+        top,
+        bottom,
+        blankTopTwo ? [true, true] : [true, false],
+        blankTopTwo ? [true, false] : [true, true],
+        id
+      );
+    }
+  }
+
+  // 2-blank carry puzzle where ones carry (sum ends in 0..4, like 6□ + □7 = 150)
+  let top = 63;
+  let bottom = 87;
+  for (let tries = 0; tries < 50; tries++) {
+    const u1 = randInt(2, 9);
+    const u2 = randInt(10 - u1, 9);
+    const t1 = randInt(2, 9);
+    const t2 = randInt(Math.max(2, 10 - t1), 9);
+    const candTop = t1 * 10 + u1;
+    const candBottom = t2 * 10 + u2;
+    if (candTop + candBottom >= 110 && candTop + candBottom <= 185) {
+      top = candTop;
+      bottom = candBottom;
+      break;
+    }
+  }
+  const patternA = Math.random() < 0.5;
+  return buildHissanProblem(
+    top,
+    bottom,
+    patternA ? [false, true] : [true, false],
+    patternA ? [true, false] : [false, true],
+    id
+  );
+}
+
+export function evaluateHissanSubmission(
+  puzzle: HissanPuzzle,
+  filledDigits: (number | null)[]
+): {
+  isComplete: boolean;
+  isCorrect: boolean;
+  topNumber: number;
+  bottomNumber: number;
+  actualSum: number;
+  equationText: string;
+} {
+  let blankCursor = 0;
+  let complete = true;
+
+  const resolveRow = (row: (number | null)[]) => {
+    const digits = row.map((cell) => {
+      if (cell !== null) return cell;
+      const entered = filledDigits[blankCursor++];
+      if (entered === null || entered === undefined) {
+        complete = false;
+        return 0;
+      }
+      return entered;
+    });
+    return digits[0] * 10 + digits[1];
+  };
+
+  const topNumber = resolveRow(puzzle.topRow);
+  const bottomNumber = resolveRow(puzzle.bottomRow);
+  const actualSum = topNumber + bottomNumber;
+  const isCorrect = complete && actualSum === puzzle.result;
+
+  return {
+    isComplete: complete,
+    isCorrect,
+    topNumber,
+    bottomNumber,
+    actualSum,
+    equationText: `${topNumber} ＋ ${bottomNumber} ＝ ${puzzle.result}`,
+  };
+}
+
 function problemSignature(p: Problem): string {
+  if (p.hissan) {
+    return `hissan::${p.hissan.topRow.join(',')}::${p.hissan.bottomRow.join(',')}::${p.hissan.result}`;
+  }
   return `${p.numbers.join(',')}::${p.operators.join(',')}::${p.blankIndex}`;
 }
 
@@ -290,6 +472,9 @@ export function generateProblemSet(config: DrillConfig): Problem[] {
           id
         );
         break;
+      case 'hissan':
+        p = makeHissanProblem(config.difficulty, id);
+        break;
     }
 
     const sig = problemSignature(p);
@@ -303,6 +488,13 @@ export function generateProblemSet(config: DrillConfig): Problem[] {
 }
 
 export function formatProblemAsText(problem: Problem): string {
+  if (problem.hissan) {
+    const topStr = problem.hissan.topRow.map((d) => (d === null ? '□' : String(d))).join('');
+    const bottomStr = problem.hissan.bottomRow
+      .map((d) => (d === null ? '□' : String(d)))
+      .join('');
+    return `${topStr} ＋ ${bottomStr} ＝ ${problem.hissan.result}`;
+  }
   const leftParts: string[] = [];
   for (let i = 0; i < problem.operators.length; i++) {
     leftParts.push(i === problem.blankIndex ? '□' : String(problem.numbers[i]));

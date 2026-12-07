@@ -28,7 +28,7 @@ export default defineConfig(({command}) => {
           name: 'あなうめ算数ドリル',
           short_name: 'あなうめ算数',
           description:
-            'たし算・ひき算・たし引き混合・かけ算（九九）のあなうめ問題を楽しく練習できる算数ドリル。',
+            'たし算・ひき算・たしひき混合・かけ算（九九）のあなうめ問題を楽しく練習できる算数ドリル。',
           theme_color: '#FFF5F8',
           background_color: '#FFF5F8',
           display: 'standalone',

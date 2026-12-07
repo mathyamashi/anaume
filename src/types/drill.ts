@@ -1,11 +1,14 @@
-export type DrillCategory = 'addition' | 'subtraction' | 'mixed' | 'multiplication';
+export type DrillCategory =
+  | 'addition'
+  | 'subtraction'
+  | 'mixed'
+  | 'multiplication'
+  | 'hissan';
 
 export type DifficultyLevel = 'easy' | 'normal' | 'challenge';
 
 export type MultiplicationScope =
   | 'all'
-  | '1to5'
-  | '6to9'
   | '2'
   | '3'
   | '4'
@@ -16,6 +19,18 @@ export type MultiplicationScope =
   | '9';
 
 export type MathOperator = '+' | '-' | '×';
+
+export interface HissanPuzzle {
+  /** Top addend digits from left to right (null = □ blank) */
+  topRow: (number | null)[];
+  /** Bottom addend digits from left to right (null = □ blank) */
+  bottomRow: (number | null)[];
+  operator: '+';
+  /** Target sum displayed under the line */
+  result: number;
+  /** One valid sequence of blank digits (top-left to bottom-right) */
+  solutionDigits: number[];
+}
 
 export interface Problem {
   id: string;
@@ -28,11 +43,14 @@ export interface Problem {
   blankIndex: number;
   /** Exact correct integer that belongs in the blank */
   answer: number;
+  /** Present when category === 'hissan' */
+  hissan?: HissanPuzzle;
 }
 
 export interface AnsweredProblem {
   problem: Problem;
   userAnswer: number | null;
+  hissanUserEquation?: string;
   isCorrect: boolean;
   attempts: number;
 }
@@ -57,8 +75,9 @@ export interface SessionRecord {
 export const CATEGORY_LABELS: Record<DrillCategory, string> = {
   addition: 'たし算',
   subtraction: 'ひき算',
-  mixed: 'たし引き混合',
+  mixed: 'たしひき混合',
   multiplication: 'かけ算',
+  hissan: 'ひっ算',
 };
 
 export const CATEGORY_SYMBOLS: Record<DrillCategory, string> = {
@@ -66,13 +85,7 @@ export const CATEGORY_SYMBOLS: Record<DrillCategory, string> = {
   subtraction: '−',
   mixed: '＋−',
   multiplication: '×',
-};
-
-export const CATEGORY_SHORT_DESC: Record<DrillCategory, string> = {
-  addition: '20までの たし算',
-  subtraction: '20までの ひき算',
-  mixed: 'たし算と ひき算',
-  multiplication: '九九（1〜9のだん）',
+  hissan: '筆',
 };
 
 export const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
@@ -83,8 +96,6 @@ export const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
 
 export const MULTIPLICATION_SCOPE_LABELS: Record<MultiplicationScope, string> = {
   all: 'ぜんぶ',
-  '1to5': '1〜5のだん',
-  '6to9': '6〜9のだん',
   '2': '2のだん',
   '3': '3のだん',
   '4': '4のだん',
